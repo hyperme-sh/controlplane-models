@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.13"
 resolution-markers = [
     "python_full_version >= '3.14'",
@@ -198,7 +198,7 @@ wheels = [
 [[package]]
 name = "controlplane-proto"
 version = "0.2.0"
-source = { git = "https://github.com/hyperme-sh/controlplane-proto.git?rev=db0c3b6b2359ec5a3a3792e0a2ec00d4c9c38db9#db0c3b6b2359ec5a3a3792e0a2ec00d4c9c38db9" }
+source = { git = "https://github.com/hyperme-sh/controlplane-proto.git?rev=v0.2.0#1892efa8507f14f0bf8c60934a1390a1bdfa0bf1" }
 dependencies = [
     { name = "grpcio" },
     { name = "protobuf" },
@@ -1173,7 +1173,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "controlplane-proto", marker = "extra == 'grpc'", git = "https://github.com/hyperme-sh/controlplane-proto.git?rev=db0c3b6b2359ec5a3a3792e0a2ec00d4c9c38db9" },
+    { name = "controlplane-proto", marker = "extra == 'grpc'", git = "https://github.com/hyperme-sh/controlplane-proto.git?rev=v0.2.0" },
     { name = "grpcio", marker = "extra == 'grpc'", specifier = ">=1.80.0" },
     { name = "grpcio-tools", marker = "extra == 'grpc'", specifier = ">=1.80.0" },
     { name = "mcp", marker = "extra == 'grpc'", specifier = "<2" },

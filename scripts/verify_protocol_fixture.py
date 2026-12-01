@@ -18,7 +18,13 @@ def verify(root):
     if project['project']['optional-dependencies']['grpc'].count(expected) != 1:
         raise ValueError('Protocol fixture does not match declared dependency revision')
     entries = [p for p in lock['package'] if p['name'] == 'controlplane-proto']
-    git = 'https://github.com/hyperme-sh/controlplane-proto.git?rev=' + record['dependency_revision'] + '#' + record['dependency_revision']
+    resolved = record.get('artifact_revision', record['dependency_revision'])
+    git = (
+        'https://github.com/hyperme-sh/controlplane-proto.git?rev='
+        + record['dependency_revision']
+        + '#'
+        + resolved
+    )
     if len(entries) != 1 or entries[0]['version'] != record['version'] or entries[0]['source'] != {'git': git}:
         raise ValueError('Protocol fixture does not match locked dependency')
     name = record['wheel']

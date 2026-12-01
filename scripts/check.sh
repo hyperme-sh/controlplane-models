@@ -56,15 +56,20 @@ with open('pyproject.toml', 'rb') as stream:
     dependencies = tomllib.load(stream)['project']['optional-dependencies']['grpc']
 prefix = 'controlplane-proto @ git+https://github.com/hyperme-sh/controlplane-proto.git@'
 refs = [d.removeprefix(prefix) for d in dependencies if d.startswith(prefix)]
-if len(refs) != 1 or not re.fullmatch('[0-9a-f]{40}', refs[0]):
-    raise ValueError('Expected one immutable protocol dependency')
+ref_pattern = re.compile(r'(?:[0-9a-f]{40}|v\d+\.\d+\.\d+(?:\.\d+)?)')
+if len(refs) != 1 or not ref_pattern.fullmatch(refs[0]):
+    raise ValueError('Expected one immutable protocol dependency pin (commit or version tag)')
 print(refs[0])
 PYTHON
 )
   git init -q "$check_tmp/protocol"
   git -C "$check_tmp/protocol" fetch --depth=1 https://github.com/hyperme-sh/controlplane-proto.git "$protocol_ref"
   git -C "$check_tmp/protocol" checkout -q --detach FETCH_HEAD
-  test "$(git -C "$check_tmp/protocol" rev-parse HEAD)" = "$protocol_ref"
+  if [[ "$protocol_ref" =~ ^[0-9a-f]{40}$ ]]; then
+    test "$(git -C "$check_tmp/protocol" rev-parse HEAD)" = "$protocol_ref"
+  else
+    test "$(git -C "$check_tmp/protocol" rev-parse HEAD)" = "$(git -C "$check_tmp/protocol" rev-parse "FETCH_HEAD^{commit}")"
+  fi
   uv build --wheel "$check_tmp/protocol" --no-sources --out-dir "$check_tmp/protocol-dist"
   uv pip install --python "$check_tmp/venv/bin/python" --no-deps "$check_tmp"/protocol-dist/*.whl
   fi

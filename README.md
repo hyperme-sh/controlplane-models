@@ -39,8 +39,8 @@ are rejected, and assignment is validated (`spanopticon_models._config`).
 The root package re-exports the types most callers need. Lease-payment and
 billing models stay in `spanopticon_models.payment`.
 
-The `grpc` extra depends on `controlplane-proto` at the commit pinned in
-`pyproject.toml` (`db0c3b6b2359ec5a3a3792e0a2ec00d4c9c38db9`), plus `grpcio`,
+The `grpc` extra depends on `controlplane-proto` at the release tag pinned in
+`pyproject.toml` (`v0.2.0`), plus `grpcio`,
 `protobuf`, and `pydantic-rpc`. Converters import the installed
 `contractecho_pb2` module (`spanopticon.v1`). `ContractEcho` is the echo
 service class used to generate those messages (`echo_user`, `echo_listing`,
@@ -217,8 +217,8 @@ bash scripts/check.sh --grpc
 bash scripts/check.sh --grpc-fixture
 ```
 
-`--grpc` fetches `controlplane-proto` at
-`db0c3b6b2359ec5a3a3792e0a2ec00d4c9c38db9`, builds that commit as a wheel, and
+`--grpc` fetches `controlplane-proto` at tag `v0.2.0`, builds that revision as a
+wheel, and
 requires `contractecho_pb2` to import before tests. `--grpc-fixture` uses the
 wheel and checksums recorded in
 [`tests_artifacts/protocol/manifest.json`](tests_artifacts/protocol/manifest.json)
