@@ -245,3 +245,9 @@ line is in [Release compatibility](docs/release-policy.md).
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE).
+
+## Container image selection
+
+Container builds and CI select images by version or channel tag. CI checks
+Dockerfiles, Compose files, and workflow image declarations for digest selectors.
+A resolved digest may be recorded as provenance.
