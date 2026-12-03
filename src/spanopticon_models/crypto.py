@@ -18,7 +18,12 @@ class CryptoBudget(BaseModel):
     @field_validator("owner", "mint")
     @classmethod
     def valid_solana_pubkey(cls, v: str) -> str:
-        from solders.pubkey import Pubkey
+        try:
+            from solders.pubkey import Pubkey
+        except ModuleNotFoundError as exc:
+            if exc.name != "solders":
+                raise
+            raise ImportError("Install spanopticon-models[wallet] to validate Solana public keys") from exc
 
         try:
             Pubkey.from_string(v)

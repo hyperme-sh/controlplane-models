@@ -31,7 +31,7 @@ are rejected, and assignment is validated (`spanopticon_models._config`).
 | `marketplace` | `Listing` (`plugin`, `agent`, `config`, `hardware`), `Purchase`, and `Review`. Prices are integer minor units. |
 | `payment` | Stripe-shaped `PaymentIntent`, USDC lease payment bodies, billing-record reads, and usage records. |
 | `ai_metering` | `AIModel` reference prices, one `TokenUsage` inference record, and an `AgentBudget` fiat spend cap. |
-| `crypto` | `CryptoBudget`, a Solana lamport envelope checked with `solders`. Separate from `AgentBudget`. |
+| `crypto` | `CryptoBudget`, a Solana lamport envelope. Public key validation uses the `wallet` extra. |
 | `acl`, `sociacl` | `ACLPolicy` plus SociACL share-link and evaluation payloads. |
 | `http_common` | `ApiErrorBody` and offset `Page` for REST responses. |
 | `grpc` | Optional. Wire messages, mappers, and protobuf converters. |
@@ -50,8 +50,9 @@ repository ships the mappers.
 ## Practical use
 
 Requires Python 3.13 or newer. Development and CI use
-[uv](https://docs.astral.sh/uv/) 0.11.26. Runtime dependencies are
-`pydantic[email]>=2.12.0` and `solana>=0.36.0`.
+[uv](https://docs.astral.sh/uv/) 0.11.26. The default runtime requires
+`pydantic[email]>=2.12.0`. Add the `wallet` extra on the same repository or
+wheel requirement to validate `CryptoBudget` public keys with `solders`.
 
 Install this tree:
 
@@ -59,7 +60,7 @@ Install this tree:
 git clone https://github.com/hyperme-sh/controlplane-models.git
 cd controlplane-models
 uv python install 3.13
-uv sync
+uv sync --extra wallet
 ```
 
 The published GitHub release
