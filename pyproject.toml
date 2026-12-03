@@ -11,10 +11,10 @@ requires-python = ">=3.13"
 description = "Shared Pydantic v2 domain contracts (cross-service / events / ACL)"
 dependencies = [
     "pydantic[email]>=2.12.0",
-    "solana>=0.36.0",
 ]
 
 [project.optional-dependencies]
+wallet = ["solders>=0.29.0"]
 grpc = [
     "controlplane-proto @ git+https://github.com/hyperme-sh/controlplane-proto.git@v0.2.0",
     "mcp<2",

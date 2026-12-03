@@ -4,15 +4,15 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 unset PYTHONPATH UV_NO_SYNC
 python3 scripts/check_open_boundary.py src pyproject.toml
-extras=()
+extras=(--extra wallet)
 export_options=()
 sync_options=()
 run_options=()
 fixture_wheel=
 case "${1:-}" in
   '') ;;
-  --grpc) extras=(--extra grpc); export_options=(--no-emit-package controlplane-proto) ;;
-  --grpc-fixture) extras=(--extra grpc); export_options=(--no-emit-package controlplane-proto); sync_options=(--no-install-package controlplane-proto); run_options=(--no-sync) ;;
+  --grpc) extras+=(--extra grpc); export_options=(--no-emit-package controlplane-proto) ;;
+  --grpc-fixture) extras+=(--extra grpc); export_options=(--no-emit-package controlplane-proto); sync_options=(--no-install-package controlplane-proto); run_options=(--no-sync) ;;
   *) echo 'Usage: bash scripts/check.sh [--grpc|--grpc-fixture]' >&2; exit 2 ;;
 esac
 if (( $# > 1 )); then echo 'Unexpected arguments' >&2; exit 2; fi
@@ -21,7 +21,7 @@ if [[ "${1:-}" == --grpc-fixture ]]; then
   fixture_wheel=$(uv run --no-sync python scripts/verify_protocol_fixture.py "$root")
   uv pip install --python "${UV_PROJECT_ENVIRONMENT:-$root/.venv}/bin/python" --no-deps --reinstall "$fixture_wheel"
 fi
-if (( ${#extras[@]} )); then
+if [[ -n ${1:-} ]]; then
   # Unlike the base test lane, the integration lane may not skip a missing proto.
   uv run --frozen "${extras[@]}" "${run_options[@]}" python -c 'import contractecho_pb2; assert contractecho_pb2.DESCRIPTOR.package == "spanopticon.v1"'
 fi
@@ -42,9 +42,29 @@ if [[ -f "$qualified_manifest" ]]; then
 fi
 done
 uv venv "$check_tmp/venv" --python 3.13
+uv export --frozen --no-dev --no-emit-project --format requirements-txt --output-file "$check_tmp/base.txt" >/dev/null
+uv pip sync --python "$check_tmp/venv/bin/python" --require-hashes "$check_tmp/base.txt"
+uv pip install --python "$check_tmp/venv/bin/python" --no-deps "$check_tmp"/dist/*.whl
+uv pip check --python "$check_tmp/venv/bin/python"
+"$check_tmp/venv/bin/python" -I - <<'PYTHON'
+from importlib.util import find_spec
+
+from spanopticon_models import CryptoBudget, PaymentIntent
+
+assert find_spec('solana') is None and find_spec('solders') is None
+assert 'owner' in CryptoBudget.model_json_schema()['properties']
+assert PaymentIntent.model_json_schema()['properties']
+try:
+    CryptoBudget(owner='1' * 32, mint='1' * 32, allocated_lamports=0, ceiling_lamports=0)
+except ImportError as exc:
+    assert 'spanopticon-models[wallet]' in str(exc)
+else:
+    raise AssertionError('Solana validation requires the wallet extra')
+PYTHON
+
 uv export --frozen "${extras[@]}" "${export_options[@]}" --no-emit-project --format requirements-txt --output-file "$check_tmp/requirements.txt" >/dev/null
 uv pip sync --python "$check_tmp/venv/bin/python" --require-hashes "$check_tmp/requirements.txt"
-if (( ${#extras[@]} )); then
+if [[ -n ${1:-} ]]; then
   if [[ -n "$fixture_wheel" ]]; then
     uv pip install --python "$check_tmp/venv/bin/python" --no-deps "$fixture_wheel"
   else
@@ -98,7 +118,7 @@ if [[ -n "${RELEASE_ARTIFACT_DIR:-}" ]]; then
 fi
 
 # Full CI qualification includes the optional protocol fixture and permits no skips.
-if (( ${#extras[@]} )); then
+if [[ -n ${1:-} ]]; then
   python3 scripts/verify-test-results.py "$check_tmp/source.xml" "$check_tmp/wheel.xml" "$check_tmp/sdist.xml"
 fi
 if [[ -n "${TEST_EVIDENCE_DIR:-}" ]]; then
