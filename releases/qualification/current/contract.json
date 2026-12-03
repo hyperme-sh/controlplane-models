@@ -5,7 +5,7 @@
     "spanopticon_models/_config.py": "67979b5cc355999bf204903095f5ef4503314aff91cc985b74b25652f5885071",
     "spanopticon_models/acl.py": "b2ca7ef0d7713197d3e9201368792b083c2113a538f5b84b1792a526573607ec",
     "spanopticon_models/ai_metering.py": "984b4a4b694243921414a2adf40a1256b9f53a8f7cb7fa62818f6f935ad11583",
-    "spanopticon_models/crypto.py": "edbfe032639cc994e041758a8fec64d5234e766406c1bd5399a28d580033a44b",
+    "spanopticon_models/crypto.py": "dd3f5bad2c54feab48b793f10497aad15ccb027ebee03b8c01b6cc960ce07699",
     "spanopticon_models/group.py": "2b428b461e84174027019cade2c0ce9fc51fa9502a91e0cb15b2da98719d8d8a",
     "spanopticon_models/grpc/__init__.py": "35e33da53abf3f3d530a31ea90743e693b0df9278960bda31ebd861e2b71965f",
     "spanopticon_models/grpc/contract_service.py": "f01ea981e28832fb8121d2ebfd71261d032a70831d2ecdfea4061d41baa421c7",
