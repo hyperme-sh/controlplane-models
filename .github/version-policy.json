@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "versions": {
-    "pyproject.toml": "0.2.0"
+    "pyproject.toml": "0.3.0"
   },
   "restorations": [
     {
@@ -33,7 +33,7 @@
     "hypermesh-vscode": "0.1.0",
     "turn-service": "0.1.0",
     "turn-artifact-checks": "0.0.0",
-    "spanopticon-models": "0.2.0",
+    "spanopticon-models": "0.3.0",
     "api-keys-service": "0.1.0",
     "controlplane-proto": "0.2.0",
     "ai-service": "0.1.0",

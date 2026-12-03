@@ -1,7 +1,7 @@
 # controlplane-models
 
 `controlplane-models` is the source repository for the Python package
-`spanopticon-models` (version `0.2.0` in this tree). It is the shared set of
+`spanopticon-models` (version `0.3.0` in this tree). It is the shared set of
 [Pydantic](https://docs.pydantic.dev/) v2 domain contracts that Hypermesh
 control-plane services exchange: users and tenants, marketplace listings,
 lease payments, inference metering, and access-control payloads. An optional
@@ -70,7 +70,7 @@ The published GitHub release
 is a separate artifact (`spanopticon_models-0.24.0-py3-none-any.whl`). Its
 `grpc` extra pins `controlplane-proto` at
 `51e61210f272eabdc2a3a8d471a50b26257d866a`. The snippet below matches the
-models in this tree (`0.2.0`).
+models in this tree (`0.3.0`).
 
 ```sh
 uv pip install \
@@ -236,7 +236,7 @@ Release tags and the stable GitHub release are described in
 
 ## Release and versioning
 
-The version declared in this repository is `0.2.0` (`pyproject.toml`).
+The version declared in this repository is `0.3.0` (`pyproject.toml`).
 Published bytes are GitHub release assets. Tag
 [`v0.24.0`](https://github.com/hyperme-sh/controlplane-models/releases/tag/v0.24.0)
 is the immutable stable release of `spanopticon_models-0.24.0`. Tags named
