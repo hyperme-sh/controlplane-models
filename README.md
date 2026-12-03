@@ -53,6 +53,8 @@ Requires Python 3.13 or newer. Development and CI use
 [uv](https://docs.astral.sh/uv/) 0.11.26. The default runtime requires
 `pydantic[email]>=2.12.0`. Add the `wallet` extra on the same repository or
 wheel requirement to validate `CryptoBudget` public keys with `solders`.
+The optional wallet dependencies' [`jsonalias` license supplement](docs/wallet-notices/jsonalias)
+is available for downstream image builds that install the extra.
 
 Install this tree:
 
