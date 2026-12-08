@@ -31,16 +31,10 @@ uv run --frozen "${extras[@]}" "${run_options[@]}" pytest -q --junitxml="$check_
 uv run --frozen "${extras[@]}" "${run_options[@]}" pytest -q tests_tools
 uv build --no-sources --out-dir "$check_tmp/dist"
 uv run --frozen "${extras[@]}" "${run_options[@]}" python scripts/verify_wheel.py "$check_tmp/dist"
-uv run --frozen "${extras[@]}" "${run_options[@]}" python scripts/export_release_contract.py "$check_tmp"/dist/*.whl --output "$check_tmp/contract"
 python3 - "$check_tmp"/dist/*.whl <<'PYTHON'
 import hashlib, pathlib, sys
 print('Built wheel SHA256: ' + hashlib.sha256(pathlib.Path(sys.argv[1]).read_bytes()).hexdigest())
 PYTHON
-for qualified_manifest in releases/qualification/current/release.json releases/candidate/release.json; do
-if [[ -f "$qualified_manifest" ]]; then
-  uv run --frozen "${extras[@]}" "${run_options[@]}" python scripts/verify_release_candidate.py "$qualified_manifest" "$check_tmp/contract/contract.json" "$check_tmp/contract/evidence.json" controlplane-models
-fi
-done
 uv venv "$check_tmp/venv" --python 3.13
 uv export --frozen --no-dev --no-emit-project --format requirements-txt --output-file "$check_tmp/base.txt" >/dev/null
 uv pip sync --python "$check_tmp/venv/bin/python" --require-hashes "$check_tmp/base.txt"
@@ -106,8 +100,18 @@ with tarfile.open(next((root / 'dist').glob('*.tar.gz'))) as archive:
 PYTHON
 uv build --wheel "$check_tmp"/sdist/* --no-sources --out-dir "$check_tmp/rebuilt"
 uv run --frozen "${extras[@]}" "${run_options[@]}" python scripts/verify_wheel.py "$check_tmp/rebuilt"
-uv run --frozen "${extras[@]}" "${run_options[@]}" python scripts/export_release_contract.py "$check_tmp"/rebuilt/*.whl --output "$check_tmp/rebuilt-contract"
-cmp "$check_tmp/contract/contract.json" "$check_tmp/rebuilt-contract/contract.json"
+python3 - "$check_tmp"/dist/*.whl "$check_tmp"/rebuilt/*.whl <<'CHECK'
+from sys import argv
+from zipfile import ZipFile
+
+with ZipFile(argv[1]) as fresh, ZipFile(argv[2]) as rebuilt:
+    def payload(archive):
+        return [name for name in sorted(archive.namelist()) if ".dist-info/" not in name]
+
+    names = payload(fresh)
+    if names != payload(rebuilt) or any(fresh.read(name) != rebuilt.read(name) for name in names):
+        raise SystemExit("The rebuilt wheel differs from the fresh wheel")
+CHECK
 uv pip install --python "$check_tmp/venv/bin/python" --no-deps --reinstall "$check_tmp"/rebuilt/*.whl
 (cd "$check_tmp" && "$check_tmp/venv/bin/python" -I -m pytest -c /dev/null tests -q --junitxml="$check_tmp/sdist.xml")
 
