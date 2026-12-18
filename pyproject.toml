@@ -18,7 +18,7 @@ wallet = ["solders>=0.29.0"]
 grpc = [
     "controlplane-proto @ git+https://github.com/hyperme-sh/controlplane-proto.git@v0.2.0",
     # pydantic-rpc still imports mcp.types.Content, which MCP 2 removed.
-    "mcp<2",
+    "mcp<3",
     "grpcio>=1.80.0",
     "grpcio-tools>=1.80.0",
     "protobuf>=6.33.6",
