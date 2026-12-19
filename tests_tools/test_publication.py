@@ -10,17 +10,20 @@ publication = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(publication)
 REVISION = 'a' * 40
 IMAGE = 'sha256:' + 'b' * 64
+REMOTE_IMAGE = 'sha256:' + 'c' * 64
 REGISTRY = 'ghcr.io/hyperme-sh/controlplane-models/runtime'
+SHA_TARGET = f'{REGISTRY}:sha-{REVISION}'
+LATEST_TARGET = f'{REGISTRY}:latest'
 
 
 def test_main_publication_targets_include_latest_and_sha():
     plan = publication.publication_plan(REVISION, IMAGE)
-    assert plan['targets'] == [f'{REGISTRY}:sha-{REVISION}', f'{REGISTRY}:latest']
+    assert plan['targets'] == [SHA_TARGET, LATEST_TARGET]
 
 
 def test_sha_only_when_latest_disabled():
     plan = publication.publication_plan(REVISION, IMAGE, publish_latest=False)
-    assert plan['targets'] == [f'{REGISTRY}:sha-{REVISION}']
+    assert plan['targets'] == [SHA_TARGET]
 
 
 @pytest.mark.parametrize('revision,image_id', [('short', IMAGE), ('G' * 40, IMAGE), (REVISION, 'sha256:short')])
@@ -29,27 +32,57 @@ def test_invalid_identity_fails(revision, image_id):
         publication.publication_plan(revision, image_id)
 
 
-def _run_mock(change, calls):
+@pytest.mark.parametrize('detail', ['manifest unknown', 'Error: no such manifest', '404 not found'])
+def test_registry_lookup_absent_only_on_not_found(detail):
+    def run(args, **kwargs):
+        return SimpleNamespace(returncode=1, stderr=detail, stdout='')
+    assert publication.registry_tag_present(SHA_TARGET, run) is False
+
+
+def test_registry_lookup_transient_error_aborts():
+    def run(args, **kwargs):
+        return SimpleNamespace(returncode=1, stderr='unauthorized: access denied', stdout='')
+    with pytest.raises(RuntimeError, match='Registry lookup failed'):
+        publication.registry_tag_present(SHA_TARGET, run)
+
+
+def _image_body(image_id, revision=REVISION, remote=False):
+    body = {'Id': image_id, 'Config': {'Labels': {'org.opencontainers.image.revision': revision}}}
+    return body
+
+
+def _run_mock(change, calls, *, remote_id=REMOTE_IMAGE):
     def run(args, **kwargs):
         calls.append(args)
         check = kwargs.get('check', True)
         if args[1:3] == ['image', 'inspect']:
-            local = args[-1] == IMAGE
-            if local:
+            if args[-1] == IMAGE:
                 id_val = 'wrong' if change == 'id' else IMAGE
-            else:
-                id_val = 'wrong' if change == 'remote' else IMAGE
-            rev = REVISION if change != 'revision' else 'wrong'
-            body = {'Id': id_val}
-            if local:
-                body['Config'] = {'Labels': {'org.opencontainers.image.revision': rev}}
-            return SimpleNamespace(stdout=json.dumps([body]))
+                rev = REVISION if change != 'revision' else 'wrong'
+                return SimpleNamespace(stdout=json.dumps([_image_body(id_val, rev)]))
+            if args[-1] == SHA_TARGET:
+                rev = 'wrong' if change == 'registry-revision' else REVISION
+                img = remote_id if change == 'reuse-registry' else IMAGE
+                return SimpleNamespace(stdout=json.dumps([_image_body(img, rev, remote=True)]))
+            if args[-1] == LATEST_TARGET:
+                if change == 'remote':
+                    id_val = 'wrong'
+                elif change == 'reuse-registry':
+                    id_val = remote_id
+                else:
+                    id_val = IMAGE
+                return SimpleNamespace(stdout=json.dumps([_image_body(id_val)]))
+            return SimpleNamespace(stdout=json.dumps([_image_body(IMAGE)]))
         if args[1:3] == ['manifest', 'inspect']:
-            return SimpleNamespace(returncode=0 if change == 'reuse' else 1)
+            if change in ('reuse', 'reuse-registry', 'registry-revision'):
+                return SimpleNamespace(returncode=0, stderr='', stdout='{}')
+            if change == 'manifest-error':
+                return SimpleNamespace(returncode=1, stderr='i/o timeout', stdout='')
+            return SimpleNamespace(returncode=1, stderr='manifest unknown', stdout='')
         if args[1] == 'push' and change == 'push':
             raise RuntimeError('push refused')
-        if args[1] == 'push' and change == 'reuse' and args[-1].endswith(f':sha-{REVISION}'):
-            raise AssertionError('immutable tag present but push was attempted')
+        if args[1] == 'push' and change in ('reuse', 'reuse-registry', 'registry-revision') and args[-1] == SHA_TARGET:
+            raise AssertionError('immutable tag present but sha push was attempted')
         if check is False:
             return SimpleNamespace(returncode=0)
         return SimpleNamespace(returncode=0)
@@ -76,11 +109,35 @@ def test_publish_checks_identity_and_cleans_local_tag(change):
         return
     publication.publish(plan, run)
     if change == 'reuse':
-        assert ['docker', 'manifest', 'inspect', plan['targets'][0]] in calls
-        assert all(step[1] != 'push' or step[-1] == f'{REGISTRY}:latest' for step in calls if len(step) > 1 and step[1] == 'push')
+        assert ['docker', 'manifest', 'inspect', SHA_TARGET] in calls
+        assert all(step[1] != 'push' or step[-1] == LATEST_TARGET for step in calls if len(step) > 1 and step[1] == 'push')
     else:
-        assert calls[2] == ['docker', 'tag', IMAGE, plan['targets'][0]]
-    assert calls[-1] == ['docker', 'image', 'rm', plan['targets'][-1]]
+        assert calls[2] == ['docker', 'tag', IMAGE, SHA_TARGET]
+    assert calls[-1] == ['docker', 'image', 'rm', LATEST_TARGET]
+
+
+def test_existing_sha_reused_for_latest_when_local_rebuild_differs():
+    calls = []
+    plan = publication.publication_plan(REVISION, IMAGE)
+    publication.publish(plan, _run_mock('reuse-registry', calls))
+    assert ['docker', 'tag', REMOTE_IMAGE, LATEST_TARGET] in calls
+    assert ['docker', 'push', LATEST_TARGET] in calls
+    assert all(step != ['docker', 'push', SHA_TARGET] for step in calls)
+
+
+def test_existing_sha_mismatched_revision_label_fails():
+    calls = []
+    plan = publication.publication_plan(REVISION, IMAGE)
+    with pytest.raises(ValueError, match='revision label'):
+        publication.publish(plan, _run_mock('registry-revision', calls))
+
+
+def test_manifest_lookup_error_aborts_before_publish():
+    calls = []
+    plan = publication.publication_plan(REVISION, IMAGE)
+    with pytest.raises(RuntimeError, match='Registry lookup failed'):
+        publication.publish(plan, _run_mock('manifest-error', calls))
+    assert not any(len(step) > 2 and step[1] == 'tag' for step in calls)
 
 
 def test_active_publication_is_main_only_with_latest_and_sha():

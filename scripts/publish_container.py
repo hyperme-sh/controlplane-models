@@ -5,6 +5,8 @@ import re
 import subprocess
 
 REGISTRY_IMAGE = 'ghcr.io/hyperme-sh/controlplane-models/runtime'
+MANIFEST_NOT_FOUND = re.compile(
+    r'manifest unknown|no such manifest|not found', re.IGNORECASE)
 
 
 def publication_plan(revision, image_id, publish_latest=True):
@@ -20,16 +22,25 @@ def publication_plan(revision, image_id, publish_latest=True):
 
 
 def registry_tag_present(target, run=subprocess.run):
-    return run(['docker', 'manifest', 'inspect', target],
-               capture_output=True).returncode == 0
+    result = run(['docker', 'manifest', 'inspect', target],
+                 capture_output=True, text=True)
+    if result.returncode == 0:
+        return True
+    detail = '\n'.join(part for part in (result.stderr, result.stdout) if part).strip()
+    if MANIFEST_NOT_FOUND.search(detail):
+        return False
+    raise RuntimeError(f'Registry lookup failed for {target}: {detail or "unknown error"}')
 
 
-def verify_published_bytes(target, image_id, run=subprocess.run):
+def verify_remote_image(target, run=subprocess.run, *, revision=None, image_id=None):
     run(['docker', 'pull', target], check=True)
     remote = run(['docker', 'image', 'inspect', target],
                  check=True, capture_output=True, text=True)
     published, = json.loads(remote.stdout)
-    if published['Id'] != image_id:
+    labels = published.get('Config', {}).get('Labels', {})
+    if revision is not None and labels.get('org.opencontainers.image.revision') != revision:
+        raise ValueError('Published revision label differs from qualified source revision')
+    if image_id is not None and published['Id'] != image_id:
         raise ValueError('Published tag differs from qualified image')
     return published
 
@@ -41,15 +52,25 @@ def publish(plan, run=subprocess.run):
     if (inspected['Id'] != plan['image_id'] or
             inspected['Config'].get('Labels', {}).get('org.opencontainers.image.revision') != plan['revision']):
         raise ValueError('Qualified image identity or revision changed')
+    canonical_id = plan['image_id']
     for target in plan['targets']:
         tag = target.rsplit(':', 1)[-1]
         immutable = tag.startswith('sha-')
         try:
-            reused = immutable and registry_tag_present(target, run)
-            if not reused:
-                run(['docker', 'tag', plan['image_id'], target], check=True)
+            if immutable and registry_tag_present(target, run):
+                published = verify_remote_image(target, run, revision=plan['revision'])
+                canonical_id = published['Id']
+                reused = True
+            else:
+                reused = False
+                source = canonical_id if not immutable else plan['image_id']
+                run(['docker', 'tag', source, target], check=True)
                 run(['docker', 'push', target], check=True)
-            published = verify_published_bytes(target, plan['image_id'], run)
+                if immutable:
+                    published = verify_remote_image(target, run, image_id=plan['image_id'])
+                else:
+                    published = verify_remote_image(target, run, image_id=canonical_id)
+                canonical_id = published['Id']
             print(json.dumps({'published': target, 'reused': reused, 'image_id': published['Id'],
                               'registry_digests': published.get('RepoDigests', []),
                               'revision': plan['revision']}))
