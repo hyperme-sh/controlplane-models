@@ -102,6 +102,7 @@ def test_publish_checks_identity_and_cleans_local_tag(change):
     if change == 'push':
         with pytest.raises(RuntimeError):
             publication.publish(plan, run)
+        assert [step for step in calls if step[1:3] == ['image', 'rm']] == [['docker', 'image', 'rm', SHA_TARGET]]
         return
     if change == 'remote':
         with pytest.raises(ValueError):
@@ -168,6 +169,31 @@ def test_existing_sha_mismatched_revision_label_fails():
     plan = publication.publication_plan(REVISION, IMAGE)
     with pytest.raises(ValueError, match='revision label'):
         publication.publish(plan, _run_mock('registry-revision', calls))
+
+
+def test_cleanup_runs_when_verify_fails_after_local_tag():
+    calls = []
+
+    def run(args, **kwargs):
+        calls.append(args)
+        check = kwargs.get('check', True)
+        if args[1:3] == ['image', 'inspect']:
+            if args[-1] == IMAGE:
+                return SimpleNamespace(stdout=json.dumps([_image_body(IMAGE)]))
+            if args[-1] == SHA_TARGET and kwargs.get('capture_output'):
+                return SimpleNamespace(stdout=json.dumps([_image_body('sha256:' + 'd' * 64)]))
+            if args[-1] == SHA_TARGET:
+                return SimpleNamespace(stdout=json.dumps([_image_body(IMAGE)]))
+        if args[1:3] == ['manifest', 'inspect']:
+            return SimpleNamespace(returncode=1, stderr='manifest unknown', stdout='')
+        if check is False:
+            return SimpleNamespace(returncode=0)
+        return SimpleNamespace(returncode=0)
+
+    plan = publication.publication_plan(REVISION, IMAGE)
+    with pytest.raises(ValueError, match='differs from qualified image'):
+        publication.publish(plan, run)
+    assert [step for step in calls if step[1:3] == ['image', 'rm']] == [['docker', 'image', 'rm', SHA_TARGET]]
 
 
 def test_manifest_lookup_error_aborts_before_publish():

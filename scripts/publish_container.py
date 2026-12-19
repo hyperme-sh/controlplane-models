@@ -56,6 +56,7 @@ def publish(plan, run=subprocess.run):
     cleanup_targets = []
     try:
         for target in plan['targets']:
+            cleanup_targets.append(target)
             tag = target.rsplit(':', 1)[-1]
             immutable = tag.startswith('sha-')
             if immutable and registry_tag_present(target, run):
@@ -72,7 +73,6 @@ def publish(plan, run=subprocess.run):
                 else:
                     published = verify_remote_image(target, run, image_id=canonical_id)
                 canonical_id = published['Id']
-            cleanup_targets.append(target)
             print(json.dumps({'published': target, 'reused': reused, 'image_id': published['Id'],
                               'registry_digests': published.get('RepoDigests', []),
                               'revision': plan['revision']}))
