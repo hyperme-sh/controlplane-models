@@ -4,9 +4,9 @@ This component's declared release line is **0.2**. Owner CI checks
 the tracked version policy on pull requests, main updates and tag pushes.
 Patch versions advance independently and preserve the accepted package contract.
 
-Use the immutable version tag to identify a release and the whole-artifact digest
-to verify the published bytes. See [Releasing](releasing.md) for this repository's
-publication channels.
+Use the immutable `sha-<revision>` container tag (or matching digest) to identify
+a published runtime image and verify bytes. See [Releasing](releasing.md) for
+registry tags on this repository.
 
 Spanopticon consumes published component artifacts in its own [release and
 qualification flow](https://github.com/hyperme-sh/spanopticon/blob/main/docs/releases.md).
