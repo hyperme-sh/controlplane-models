@@ -113,7 +113,8 @@ def test_publish_checks_identity_and_cleans_local_tag(change):
         assert all(step[1] != 'push' or step[-1] == LATEST_TARGET for step in calls if len(step) > 1 and step[1] == 'push')
     else:
         assert calls[2] == ['docker', 'tag', IMAGE, SHA_TARGET]
-    assert calls[-1] == ['docker', 'image', 'rm', LATEST_TARGET]
+    rm_calls = [step for step in calls if step[1:3] == ['image', 'rm']]
+    assert rm_calls == [['docker', 'image', 'rm', SHA_TARGET], ['docker', 'image', 'rm', LATEST_TARGET]]
 
 
 def test_existing_sha_reused_for_latest_when_local_rebuild_differs():
@@ -123,6 +124,43 @@ def test_existing_sha_reused_for_latest_when_local_rebuild_differs():
     assert ['docker', 'tag', REMOTE_IMAGE, LATEST_TARGET] in calls
     assert ['docker', 'push', LATEST_TARGET] in calls
     assert all(step != ['docker', 'push', SHA_TARGET] for step in calls)
+
+
+def test_reused_sha_not_removed_before_latest_is_tagged():
+    """Pulled sha- tag must survive until :latest is tagged from canonical_id."""
+    calls = []
+    sha_removed = False
+
+    def run(args, **kwargs):
+        nonlocal sha_removed
+        calls.append(args)
+        check = kwargs.get('check', True)
+        if args[1:3] == ['image', 'inspect']:
+            if args[-1] == IMAGE:
+                return SimpleNamespace(stdout=json.dumps([_image_body(IMAGE)]))
+            if args[-1] == SHA_TARGET:
+                return SimpleNamespace(stdout=json.dumps([_image_body(REMOTE_IMAGE)]))
+            if args[-1] == LATEST_TARGET:
+                return SimpleNamespace(stdout=json.dumps([_image_body(REMOTE_IMAGE)]))
+            if args[-1] == REMOTE_IMAGE:
+                if sha_removed:
+                    raise RuntimeError('No such image')
+                return SimpleNamespace(stdout=json.dumps([_image_body(REMOTE_IMAGE)]))
+        if args[1:3] == ['manifest', 'inspect']:
+            return SimpleNamespace(returncode=0, stderr='', stdout='{}')
+        if args[1:3] == ['image', 'rm'] and args[-1] == SHA_TARGET:
+            sha_removed = True
+        if args[1] == 'tag' and len(args) > 3 and args[2] == REMOTE_IMAGE and sha_removed:
+            raise RuntimeError('No such image: reused tag removed before latest publish')
+        if check is False:
+            return SimpleNamespace(returncode=0)
+        return SimpleNamespace(returncode=0)
+
+    plan = publication.publication_plan(REVISION, IMAGE)
+    publication.publish(plan, run)
+    tag_latest = calls.index(['docker', 'tag', REMOTE_IMAGE, LATEST_TARGET])
+    first_sha_rm = next(i for i, step in enumerate(calls) if step == ['docker', 'image', 'rm', SHA_TARGET])
+    assert tag_latest < first_sha_rm
 
 
 def test_existing_sha_mismatched_revision_label_fails():

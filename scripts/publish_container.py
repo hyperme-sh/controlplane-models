@@ -53,10 +53,11 @@ def publish(plan, run=subprocess.run):
             inspected['Config'].get('Labels', {}).get('org.opencontainers.image.revision') != plan['revision']):
         raise ValueError('Qualified image identity or revision changed')
     canonical_id = plan['image_id']
-    for target in plan['targets']:
-        tag = target.rsplit(':', 1)[-1]
-        immutable = tag.startswith('sha-')
-        try:
+    cleanup_targets = []
+    try:
+        for target in plan['targets']:
+            tag = target.rsplit(':', 1)[-1]
+            immutable = tag.startswith('sha-')
             if immutable and registry_tag_present(target, run):
                 published = verify_remote_image(target, run, revision=plan['revision'])
                 canonical_id = published['Id']
@@ -71,10 +72,12 @@ def publish(plan, run=subprocess.run):
                 else:
                     published = verify_remote_image(target, run, image_id=canonical_id)
                 canonical_id = published['Id']
+            cleanup_targets.append(target)
             print(json.dumps({'published': target, 'reused': reused, 'image_id': published['Id'],
                               'registry_digests': published.get('RepoDigests', []),
                               'revision': plan['revision']}))
-        finally:
+    finally:
+        for target in cleanup_targets:
             run(['docker', 'image', 'rm', target], check=False)
 
 
