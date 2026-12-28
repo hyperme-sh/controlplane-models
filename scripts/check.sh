@@ -90,6 +90,16 @@ PYTHON
   "$check_tmp/venv/bin/python" -I -c 'import contractecho_pb2; assert contractecho_pb2.DESCRIPTOR.package == "spanopticon.v1"'
 fi
 uv pip install --python "$check_tmp/venv/bin/python" --no-deps "$check_tmp"/dist/*.whl
+if [[ -n ${1:-} ]]; then
+  "$check_tmp/venv/bin/python" -I - <<'PYTHON'
+from importlib.metadata import version
+from spanopticon_models.grpc import UserWire
+assert UserWire.model_json_schema()["properties"]
+
+if version('mcp').split('.')[0] != '1':
+    raise RuntimeError('The gRPC compatibility lane requires MCP 1.x')
+PYTHON
+fi
 cp -R tests "$check_tmp/tests"
 (cd "$check_tmp" && "$check_tmp/venv/bin/python" -I -m pytest -c /dev/null tests -q --junitxml="$check_tmp/wheel.xml")
 uv run --frozen "${extras[@]}" "${run_options[@]}" python - "$check_tmp" <<'PYTHON'

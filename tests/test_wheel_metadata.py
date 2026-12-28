@@ -16,7 +16,16 @@ def test_grpc_extra_excludes_mcp_2_until_pydantic_rpc_supports_it():
         Requirement(value) for value in importlib.metadata.requires('spanopticon-models')
     ]
     mcp, = (requirement for requirement in requirements if requirement.name == 'mcp')
-    assert mcp.marker is not None
-    assert mcp.marker.evaluate({'extra': 'grpc'})
-    assert not mcp.marker.evaluate({'extra': ''})
     assert '<2' in {str(specifier) for specifier in mcp.specifier}
+
+
+def test_rpc_dependencies_are_grpc_only():
+    requirements = [
+        Requirement(value) for value in importlib.metadata.requires('spanopticon-models')
+    ]
+    for name in ('mcp', 'pydantic-rpc', 'pydantic-rpc-cli'):
+        dependency, = (item for item in requirements if item.name == name)
+        assert dependency.marker is not None
+        assert dependency.marker.evaluate({'extra': 'grpc'})
+        assert not dependency.marker.evaluate({'extra': ''})
+        assert not dependency.marker.evaluate({'extra': 'wallet'})
