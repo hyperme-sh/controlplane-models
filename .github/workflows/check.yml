@@ -39,3 +39,17 @@ jobs:
       - name: Remove job-local build output
         if: always()
         run: rm -rf -- "$RELEASE_ARTIFACT_DIR"
+  core-import:
+    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted", "linux", "x64", "debrunner"]') || 'ubuntu-24.04' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          version: 0.13.4
+          python-version: '3.13'
+          enable-cache: false
+      - name: Check core wheel without optional SDKs
+        run: bash scripts/anonymous-command.sh bash scripts/check-core-import.sh

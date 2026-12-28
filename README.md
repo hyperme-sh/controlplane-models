@@ -257,3 +257,5 @@ Container builds and CI select images by explicit version or registry tag
 (`:latest`, `sha-<revision>`, or semver where applicable). CI checks
 Dockerfiles, Compose files, and workflow image declarations for digest selectors.
 A resolved digest may be recorded as provenance.
+
+See [MCP compatibility for gRPC consumers](docs/features/mcp-compatibility.md).
